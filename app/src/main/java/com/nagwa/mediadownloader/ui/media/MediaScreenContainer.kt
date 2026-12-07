@@ -1,0 +1,82 @@
+package com.nagwa.mediadownloader.ui.media
+
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nagwa.mediadownloader.domain.model.DownloadProgress
+import com.nagwa.mediadownloader.domain.model.MediaItem
+import com.nagwa.mediadownloader.domain.model.MediaType
+import com.nagwa.mediadownloader.presentation.media.MediaContentState
+import com.nagwa.mediadownloader.presentation.media.MediaEffect
+import com.nagwa.mediadownloader.presentation.media.MediaUiState
+import com.nagwa.mediadownloader.presentation.media.MediaViewModel
+import com.nagwa.mediadownloader.ui.media.screens.MediaScreenContent
+import com.nagwa.mediadownloader.ui.theme.NagwaMediaDownloaderTheme
+import org.koin.androidx.compose.koinViewModel
+
+@Composable
+fun MediaScreenContainer(
+    viewModel: MediaViewModel = koinViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(viewModel) {
+        viewModel.effect.collect { effect ->
+            when (effect) {
+                is MediaEffect.ShowSnackbar -> {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(message = effect.message)
+                }
+            }
+        }
+    }
+
+    MediaScreenContent(
+        uiState = uiState,
+        snackbarHostState = snackbarHostState,
+        onIntent = viewModel::onIntent
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun MediaScreenPreview() {
+    NagwaMediaDownloaderTheme {
+        MediaScreenContent(
+            uiState = MediaUiState(
+                contentState = MediaContentState.Success(
+                    items = listOf(
+                        MediaItem(
+                            1,
+                            "Video 1",
+                            MediaType.VIDEO,
+                            "", DownloadProgress.Completed("/path")
+                        ),
+                        MediaItem(
+                            2,
+                            "Video 2",
+                            MediaType.VIDEO,
+                            "", DownloadProgress.InProgress(64)
+                        ),
+                        MediaItem(
+                            3,
+                            "PDF 3",
+                            MediaType.PDF,
+                            "", DownloadProgress.Idle
+                        )
+                    )
+                ),
+                totalCount = 12,
+                downloadedCount = 1,
+                activeDownloadingItemId = 2
+            ),
+            snackbarHostState = remember { SnackbarHostState() },
+            onIntent = {}
+        )
+    }
+}
