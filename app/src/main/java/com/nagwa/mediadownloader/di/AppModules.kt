@@ -1,0 +1,91 @@
+package com.nagwa.mediadownloader.di
+
+import com.nagwa.mediadownloader.data.repository.MediaRepositoryImpl
+import com.nagwa.mediadownloader.datasource.local.LocalFileStorageDataSource
+import com.nagwa.mediadownloader.datasource.local.LocalFileStorageDataSourceImpl
+import com.nagwa.mediadownloader.datasource.local.LocalMediaAssetDataSource
+import com.nagwa.mediadownloader.datasource.local.LocalMediaAssetDataSourceImpl
+import com.nagwa.mediadownloader.datasource.remote.RemoteMediaDownloadDataSource
+import com.nagwa.mediadownloader.datasource.remote.RemoteMediaDownloadDataSourceImpl
+import com.nagwa.mediadownloader.domain.repository.MediaRepository
+import com.nagwa.mediadownloader.domain.usecase.DownloadMediaFileUseCase
+import com.nagwa.mediadownloader.domain.usecase.GetMediaItemsUseCase
+import com.nagwa.mediadownloader.presentation.media.MediaViewModel
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.logging.LogLevel
+import io.ktor.client.plugins.logging.Logging
+import kotlinx.serialization.json.Json
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
+
+val networkModule = module {
+    single {
+        Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+        }
+    }
+    single {
+        HttpClient(OkHttp) {
+            install(HttpTimeout) {
+                requestTimeoutMillis = 120_000L
+                connectTimeoutMillis = 20_000L
+                socketTimeoutMillis = 60_000L
+            }
+            install(Logging) {
+                level = LogLevel.HEADERS
+            }
+            followRedirects = true
+        }
+    }
+}
+
+val dataSourceModule = module {
+    single<LocalMediaAssetDataSource> {
+        LocalMediaAssetDataSourceImpl(
+            context = androidContext(),
+            json = get()
+        )
+    }
+    single<LocalFileStorageDataSource> {
+        LocalFileStorageDataSourceImpl(androidContext())
+    }
+    single<RemoteMediaDownloadDataSource> {
+        RemoteMediaDownloadDataSourceImpl(get())
+    }
+}
+
+val dataModule = module {
+    single<MediaRepository> {
+        MediaRepositoryImpl(
+            localAssetDataSource = get(),
+            localFileStorageDataSource = get(),
+            remoteDownloadDataSource = get()
+        )
+    }
+}
+
+val domainModule = module {
+    factory { GetMediaItemsUseCase(get()) }
+    factory { DownloadMediaFileUseCase(get()) }
+}
+
+val presentationModule = module {
+    viewModel {
+        MediaViewModel(
+            getMediaItemsUseCase = get(),
+            downloadMediaFileUseCase = get()
+        )
+    }
+}
+
+val appModules = listOf(
+    networkModule,
+    dataSourceModule,
+    dataModule,
+    domainModule,
+    presentationModule
+)
