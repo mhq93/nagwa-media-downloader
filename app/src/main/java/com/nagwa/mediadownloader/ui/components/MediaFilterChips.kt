@@ -1,4 +1,4 @@
-package com.nagwa.mediadownloader.ui.media.components
+package com.nagwa.mediadownloader.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,7 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nagwa.mediadownloader.presentation.media.MediaFilter
+import com.nagwa.mediadownloader.presentation.contract.MediaFilter
 
 @Composable
 fun MediaFilterChips(

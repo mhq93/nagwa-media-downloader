@@ -1,4 +1,4 @@
-package com.nagwa.mediadownloader.ui.media.screens
+package com.nagwa.mediadownloader.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,7 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nagwa.mediadownloader.domain.model.MediaItem
-import com.nagwa.mediadownloader.ui.media.components.MediaItemCard
+import com.nagwa.mediadownloader.ui.components.MediaItemCard
 
 @Composable
 fun MediaSuccessContent(
