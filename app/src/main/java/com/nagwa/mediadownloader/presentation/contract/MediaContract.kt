@@ -28,6 +28,7 @@ sealed interface MediaContentState {
 
 sealed interface MediaIntent {
     data object LoadMedia : MediaIntent
+    data object RefreshDownloads : MediaIntent
     data class SelectFilter(val filter: MediaFilter) : MediaIntent
     data class DownloadItem(val item: MediaItem) : MediaIntent
     data object CancelActiveDownload : MediaIntent
