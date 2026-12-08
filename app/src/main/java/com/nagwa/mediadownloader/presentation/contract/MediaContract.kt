@@ -18,6 +18,7 @@ data class MediaUiState(
     val downloadedCount: Int = 0
 )
 
+@Immutable
 sealed interface MediaContentState {
     data object Loading : MediaContentState
     data class Success(val items: List<MediaItem>) : MediaContentState

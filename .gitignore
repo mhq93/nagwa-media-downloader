@@ -43,4 +43,5 @@ captures/
 Thumbs.db
 
 # Codebase extraction script output
+codebase_dump.md
 codebase_dump.txt

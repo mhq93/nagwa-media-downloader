@@ -142,7 +142,7 @@ fun MediaItemCard(
                     Text(
                         text = when (progressState) {
                             is DownloadProgress.InProgress -> "Downloading... ${progressState.percentage}%"
-                            is DownloadProgress.Completed -> "Downloaded • Available offline"
+                            is DownloadProgress.Completed -> "Downloaded \u2022 Available offline"
                             is DownloadProgress.Failed -> "Failed: ${progressState.reason}"
                             is DownloadProgress.Idle -> "Tap download to save locally"
                         },
