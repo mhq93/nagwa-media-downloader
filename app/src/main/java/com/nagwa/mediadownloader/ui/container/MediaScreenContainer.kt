@@ -1,10 +1,14 @@
 package com.nagwa.mediadownloader.ui.container
 
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -23,17 +27,23 @@ import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun MediaScreenContainer(
-    viewModel: MediaViewModel = koinViewModel()
+    viewModel: MediaViewModel = koinViewModel(),
+    modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    var isErrorSnackbar by remember { mutableStateOf(false) }
 
-    LaunchedEffect(viewModel) {
+    LaunchedEffect(viewModel.effect) {
         viewModel.effect.collect { effect ->
             when (effect) {
                 is MediaEffect.ShowSnackbar -> {
+                    isErrorSnackbar = effect.isError
                     snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar(message = effect.message)
+                    snackbarHostState.showSnackbar(
+                        message = effect.message,
+                        duration = SnackbarDuration.Short
+                    )
                 }
             }
         }
@@ -46,7 +56,9 @@ fun MediaScreenContainer(
     MediaScreenContent(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
-        onIntent = viewModel::onIntent
+        isErrorSnackbar = isErrorSnackbar,
+        onIntent = viewModel::onIntent,
+        modifier = modifier
     )
 }
 
@@ -63,19 +75,22 @@ private fun MediaScreenPreview() {
                             1,
                             "Video 1",
                             MediaType.VIDEO,
-                            "", DownloadProgress.Completed("/path")
+                            "",
+                            DownloadProgress.Completed("/path")
                         ),
                         MediaItem(
                             2,
                             "Video 2",
                             MediaType.VIDEO,
-                            "", DownloadProgress.InProgress(64)
+                            "",
+                            DownloadProgress.InProgress(64)
                         ),
                         MediaItem(
                             3,
                             "PDF 3",
                             MediaType.PDF,
-                            "", DownloadProgress.Idle
+                            "",
+                            DownloadProgress.Idle
                         )
                     )
                 ),
@@ -84,6 +99,7 @@ private fun MediaScreenPreview() {
                 activeDownloadingItemId = 2
             ),
             snackbarHostState = remember { SnackbarHostState() },
+            isErrorSnackbar = false,
             onIntent = {}
         )
     }
