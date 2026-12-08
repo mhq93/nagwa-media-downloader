@@ -3,7 +3,9 @@ package com.nagwa.mediadownloader.ui.screens
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -19,12 +21,29 @@ import com.nagwa.mediadownloader.ui.components.MediaHeader
 fun MediaScreenContent(
     uiState: MediaUiState,
     snackbarHostState: SnackbarHostState,
+    isErrorSnackbar: Boolean = false,
     onIntent: (MediaIntent) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(hostState = snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    containerColor = if (isErrorSnackbar) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.inverseSurface
+                    },
+                    contentColor = if (isErrorSnackbar) {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    } else {
+                        MaterialTheme.colorScheme.inverseOnSurface
+                    }
+                )
+            }
+        },
         topBar = {
             MediaHeader(
                 totalCount = uiState.totalCount,
@@ -53,7 +72,8 @@ fun MediaScreenContent(
                         items = content.items,
                         activeDownloadingItemId = uiState.activeDownloadingItemId,
                         onDownloadClick = { onIntent(MediaIntent.DownloadItem(it)) },
-                        onCancelClick = { onIntent(MediaIntent.CancelActiveDownload) }
+                        onCancelClick = { onIntent(MediaIntent.CancelActiveDownload) },
+                        modifier = Modifier.weight(1f)
                     )
                 }
 

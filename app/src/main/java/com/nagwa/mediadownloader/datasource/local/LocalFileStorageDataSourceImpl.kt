@@ -1,10 +1,14 @@
 package com.nagwa.mediadownloader.datasource.local
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class LocalFileStorageDataSourceImpl(
-    private val context: Context
+    private val context: Context,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : LocalFileStorageDataSource {
 
     private val downloadsDir: File
@@ -16,13 +20,13 @@ class LocalFileStorageDataSourceImpl(
         return File(downloadsDir, fileName)
     }
 
-    override fun isFileDownloaded(fileName: String): Boolean {
+    override suspend fun isFileDownloaded(fileName: String): Boolean = withContext(ioDispatcher) {
         val file = getTargetFile(fileName)
-        return file.exists() && file.length() > 0L
+        file.exists() && file.length() > 0L
     }
 
-    override fun getDownloadedFilePath(fileName: String): String? {
+    override suspend fun getDownloadedFilePath(fileName: String): String? = withContext(ioDispatcher) {
         val file = getTargetFile(fileName)
-        return if (file.exists() && file.length() > 0L) file.absolutePath else null
+        if (file.exists() && file.length() > 0L) file.absolutePath else null
     }
 }
