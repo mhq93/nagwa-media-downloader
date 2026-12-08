@@ -1,4 +1,4 @@
-package com.nagwa.mediadownloader.ui.media.screens
+package com.nagwa.mediadownloader.ui.screens
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,12 +8,12 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.nagwa.mediadownloader.presentation.media.MediaContentState
-import com.nagwa.mediadownloader.presentation.media.MediaFilter
-import com.nagwa.mediadownloader.presentation.media.MediaIntent
-import com.nagwa.mediadownloader.presentation.media.MediaUiState
-import com.nagwa.mediadownloader.ui.media.components.MediaFilterChips
-import com.nagwa.mediadownloader.ui.media.components.MediaHeader
+import com.nagwa.mediadownloader.presentation.contract.MediaContentState
+import com.nagwa.mediadownloader.presentation.contract.MediaFilter
+import com.nagwa.mediadownloader.presentation.contract.MediaIntent
+import com.nagwa.mediadownloader.presentation.contract.MediaUiState
+import com.nagwa.mediadownloader.ui.components.MediaFilterChips
+import com.nagwa.mediadownloader.ui.components.MediaHeader
 
 @Composable
 fun MediaScreenContent(

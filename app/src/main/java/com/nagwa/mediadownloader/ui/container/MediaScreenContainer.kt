@@ -1,4 +1,4 @@
-package com.nagwa.mediadownloader.ui.media
+package com.nagwa.mediadownloader.ui.container
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -10,11 +10,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nagwa.mediadownloader.domain.model.DownloadProgress
 import com.nagwa.mediadownloader.domain.model.MediaItem
 import com.nagwa.mediadownloader.domain.model.MediaType
-import com.nagwa.mediadownloader.presentation.media.MediaContentState
-import com.nagwa.mediadownloader.presentation.media.MediaEffect
-import com.nagwa.mediadownloader.presentation.media.MediaUiState
-import com.nagwa.mediadownloader.presentation.media.MediaViewModel
-import com.nagwa.mediadownloader.ui.media.screens.MediaScreenContent
+import com.nagwa.mediadownloader.presentation.contract.MediaContentState
+import com.nagwa.mediadownloader.presentation.contract.MediaEffect
+import com.nagwa.mediadownloader.presentation.contract.MediaUiState
+import com.nagwa.mediadownloader.presentation.viewmodel.MediaViewModel
+import com.nagwa.mediadownloader.ui.screens.MediaScreenContent
 import com.nagwa.mediadownloader.ui.theme.NagwaMediaDownloaderTheme
 import org.koin.androidx.compose.koinViewModel
 

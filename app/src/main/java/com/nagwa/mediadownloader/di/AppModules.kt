@@ -10,7 +10,7 @@ import com.nagwa.mediadownloader.datasource.remote.RemoteMediaDownloadDataSource
 import com.nagwa.mediadownloader.domain.repository.MediaRepository
 import com.nagwa.mediadownloader.domain.usecase.DownloadMediaFileUseCase
 import com.nagwa.mediadownloader.domain.usecase.GetMediaItemsUseCase
-import com.nagwa.mediadownloader.presentation.media.MediaViewModel
+import com.nagwa.mediadownloader.presentation.viewmodel.MediaViewModel
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout

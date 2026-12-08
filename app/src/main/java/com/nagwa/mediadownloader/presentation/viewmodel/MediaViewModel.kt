@@ -1,4 +1,4 @@
-package com.nagwa.mediadownloader.presentation.media
+package com.nagwa.mediadownloader.presentation.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -7,6 +7,11 @@ import com.nagwa.mediadownloader.domain.model.MediaItem
 import com.nagwa.mediadownloader.domain.model.MediaType
 import com.nagwa.mediadownloader.domain.usecase.DownloadMediaFileUseCase
 import com.nagwa.mediadownloader.domain.usecase.GetMediaItemsUseCase
+import com.nagwa.mediadownloader.presentation.contract.MediaContentState
+import com.nagwa.mediadownloader.presentation.contract.MediaEffect
+import com.nagwa.mediadownloader.presentation.contract.MediaFilter
+import com.nagwa.mediadownloader.presentation.contract.MediaIntent
+import com.nagwa.mediadownloader.presentation.contract.MediaUiState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow

@@ -1,4 +1,4 @@
-package com.nagwa.mediadownloader.ui.media.screens
+package com.nagwa.mediadownloader.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

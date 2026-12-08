@@ -1,4 +1,4 @@
-package com.nagwa.mediadownloader.ui.media.components
+package com.nagwa.mediadownloader.ui.components
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape

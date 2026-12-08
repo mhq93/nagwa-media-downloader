@@ -1,4 +1,4 @@
-package com.nagwa.mediadownloader.presentation.media
+package com.nagwa.mediadownloader.presentation.contract
 
 import androidx.compose.runtime.Immutable
 import com.nagwa.mediadownloader.domain.model.MediaItem
