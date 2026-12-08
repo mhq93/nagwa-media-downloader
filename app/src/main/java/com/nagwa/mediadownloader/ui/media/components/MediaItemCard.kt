@@ -53,11 +53,12 @@ import com.nagwa.mediadownloader.ui.theme.NagwaMagentaContainer
 @Composable
 fun MediaItemCard(
     item: MediaItem,
-    isAnotherItemDownloading: Boolean,
+    activeDownloadingItemId: Int?,
     onDownloadClick: (MediaItem) -> Unit,
     onCancelClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isAnotherItemDownloading = activeDownloadingItemId != null && activeDownloadingItemId != item.id
     val progressState = item.downloadProgress
     val isDownloading = progressState is DownloadProgress.InProgress
     val isDownloaded = progressState is DownloadProgress.Completed
@@ -120,13 +121,17 @@ fun MediaItemCard(
                 Spacer(modifier = Modifier.width(14.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Text(
                             text = item.name,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         StatusBadge(progress = progressState, type = item.type)

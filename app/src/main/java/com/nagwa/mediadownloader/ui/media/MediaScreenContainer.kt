@@ -43,7 +43,8 @@ fun MediaScreenContainer(
     )
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Portrait", showBackground = true)
+@Preview(name = "Landscape", widthDp = 840, heightDp = 412, showBackground = true)
 @Composable
 private fun MediaScreenPreview() {
     NagwaMediaDownloaderTheme {

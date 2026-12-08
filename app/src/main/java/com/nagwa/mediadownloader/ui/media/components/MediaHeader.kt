@@ -7,10 +7,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nagwa.mediadownloader.ui.theme.NagwaBlueDark
@@ -35,6 +42,13 @@ fun MediaHeader(
     isAnyDownloading: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val containerSize = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current
+    val screenHeightDp = with(density) { containerSize.height.toDp() }
+    val isCompactHeight = screenHeightDp < 480.dp
+    val verticalPadding = if (isCompactHeight) 12.dp else 20.dp
+    val progressSpacing = if (isCompactHeight) 10.dp else 16.dp
+
     val completionRatio by animateFloatAsState(
         targetValue = if (totalCount > 0) downloadedCount.toFloat() / totalCount else 0f,
         label = "headerProgress"
@@ -48,8 +62,12 @@ fun MediaHeader(
                     colors = listOf(NagwaBlueDark, NagwaBluePrimary)
                 )
             )
-            .statusBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 20.dp)
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(
+                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+                )
+            )
+            .padding(horizontal = 20.dp, vertical = verticalPadding)
     ) {
         Column {
             Row(
@@ -57,7 +75,7 @@ fun MediaHeader(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Nagwa Library",
                         style = MaterialTheme.typography.headlineSmall,
@@ -85,7 +103,7 @@ fun MediaHeader(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(progressSpacing))
 
             LinearProgressIndicator(
                 progress = { completionRatio },
