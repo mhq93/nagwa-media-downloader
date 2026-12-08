@@ -16,6 +16,11 @@ class MediaRepositoryImpl(
     private val remoteDownloadDataSource: RemoteMediaDownloadDataSource
 ) : MediaRepository {
 
+    override suspend fun isDownloaded(item: MediaItem): Boolean {
+        val fileName = MediaMapper.buildSafeFileName(item)
+        return localFileStorageDataSource.isFileDownloaded(fileName)
+    }
+
     override suspend fun getMediaItems(): Result<List<MediaItem>> {
         return runCatching {
             localAssetDataSource.getMediaItems().map { dto ->

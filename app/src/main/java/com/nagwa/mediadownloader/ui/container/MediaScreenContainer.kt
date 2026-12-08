@@ -6,12 +6,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nagwa.mediadownloader.domain.model.DownloadProgress
 import com.nagwa.mediadownloader.domain.model.MediaItem
 import com.nagwa.mediadownloader.domain.model.MediaType
 import com.nagwa.mediadownloader.presentation.contract.MediaContentState
 import com.nagwa.mediadownloader.presentation.contract.MediaEffect
+import com.nagwa.mediadownloader.presentation.contract.MediaIntent
 import com.nagwa.mediadownloader.presentation.contract.MediaUiState
 import com.nagwa.mediadownloader.presentation.viewmodel.MediaViewModel
 import com.nagwa.mediadownloader.ui.screens.MediaScreenContent
@@ -34,6 +37,10 @@ fun MediaScreenContainer(
                 }
             }
         }
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.onIntent(MediaIntent.RefreshDownloads)
     }
 
     MediaScreenContent(

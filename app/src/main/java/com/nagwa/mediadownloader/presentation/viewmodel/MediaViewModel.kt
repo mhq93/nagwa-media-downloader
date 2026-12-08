@@ -7,12 +7,14 @@ import com.nagwa.mediadownloader.domain.model.MediaItem
 import com.nagwa.mediadownloader.domain.model.MediaType
 import com.nagwa.mediadownloader.domain.usecase.DownloadMediaFileUseCase
 import com.nagwa.mediadownloader.domain.usecase.GetMediaItemsUseCase
+import com.nagwa.mediadownloader.domain.usecase.IsMediaItemDownloadedUseCase
 import com.nagwa.mediadownloader.presentation.contract.MediaContentState
 import com.nagwa.mediadownloader.presentation.contract.MediaEffect
 import com.nagwa.mediadownloader.presentation.contract.MediaFilter
 import com.nagwa.mediadownloader.presentation.contract.MediaIntent
 import com.nagwa.mediadownloader.presentation.contract.MediaUiState
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +25,8 @@ import kotlinx.coroutines.launch
 
 class MediaViewModel(
     private val getMediaItemsUseCase: GetMediaItemsUseCase,
-    private val downloadMediaFileUseCase: DownloadMediaFileUseCase
+    private val downloadMediaFileUseCase: DownloadMediaFileUseCase,
+    private val isMediaItemDownloadedUseCase: IsMediaItemDownloadedUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MediaUiState())
@@ -42,6 +45,7 @@ class MediaViewModel(
     fun onIntent(intent: MediaIntent) {
         when (intent) {
             is MediaIntent.LoadMedia -> loadMediaItems()
+            is MediaIntent.RefreshDownloads -> refreshDownloads()
             is MediaIntent.SelectFilter -> applyFilter(intent.filter)
             is MediaIntent.DownloadItem -> startDownload(intent.item)
             is MediaIntent.CancelActiveDownload -> cancelDownload()
@@ -66,6 +70,26 @@ class MediaViewModel(
                         )
                     }
                 }
+        }
+    }
+
+    private fun refreshDownloads() {
+        viewModelScope.launch {
+            val missingIds = allItemsCache
+                .filter { it.isDownloaded && !isMediaItemDownloadedUseCase(it) }
+                .map { it.id }
+
+            if (missingIds.isNotEmpty()) {
+                missingIds.forEach { id ->
+                    updateItemProgress(
+                        itemId = id,
+                        progress = DownloadProgress.Idle,
+                        clearActiveDownload = false,
+                        recomputeDownloadedCount = false
+                    )
+                }
+                recomputeUiState(recomputeDownloadedCount = true)
+            }
         }
     }
 
@@ -96,8 +120,10 @@ class MediaViewModel(
             return
         }
 
+        val previousJob = activeDownloadJob
         activeDownloadJob?.cancel()
         activeDownloadJob = viewModelScope.launch {
+            previousJob?.cancelAndJoin()
             _uiState.update { it.copy(activeDownloadingItemId = item.id) }
 
             downloadMediaFileUseCase(item).collect { progress ->

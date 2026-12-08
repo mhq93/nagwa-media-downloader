@@ -10,10 +10,12 @@ import com.nagwa.mediadownloader.datasource.remote.RemoteMediaDownloadDataSource
 import com.nagwa.mediadownloader.domain.repository.MediaRepository
 import com.nagwa.mediadownloader.domain.usecase.DownloadMediaFileUseCase
 import com.nagwa.mediadownloader.domain.usecase.GetMediaItemsUseCase
+import com.nagwa.mediadownloader.domain.usecase.IsMediaItemDownloadedUseCase
 import com.nagwa.mediadownloader.presentation.viewmodel.MediaViewModel
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.plugins.logging.Logging
 import kotlinx.serialization.json.Json
@@ -31,7 +33,7 @@ val networkModule = module {
     single {
         HttpClient(OkHttp) {
             install(HttpTimeout) {
-                requestTimeoutMillis = 120_000L
+                requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
                 connectTimeoutMillis = 20_000L
                 socketTimeoutMillis = 60_000L
             }
@@ -71,13 +73,15 @@ val dataModule = module {
 val domainModule = module {
     factory { GetMediaItemsUseCase(get()) }
     factory { DownloadMediaFileUseCase(get()) }
+    factory { IsMediaItemDownloadedUseCase(get()) }
 }
 
 val presentationModule = module {
     viewModel {
         MediaViewModel(
             getMediaItemsUseCase = get(),
-            downloadMediaFileUseCase = get()
+            downloadMediaFileUseCase = get(),
+            isMediaItemDownloadedUseCase = get()
         )
     }
 }
