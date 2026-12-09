@@ -56,10 +56,19 @@ class LocalFileStorageDataSourceImpl(
     }
 
     override suspend fun findDownloadedFile(fileName: String): String? = withContext(ioDispatcher) {
-        // Pending rows are hidden from a default query, so only finished files can match.
         queryEntries(fileName, includePending = false)
             .firstOrNull { it.size > 0L }
-            ?.let { ContentUris.withAppendedId(collection, it.id).toString() }
+            ?.let { entry ->
+                val uri = ContentUris.withAppendedId(collection, entry.id)
+                val readable = try {
+                    resolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+                } catch (e: IOException) {
+                    false
+                } catch (e: SecurityException) {
+                    false
+                }
+                if (readable) uri.toString() else null
+            }
     }
 
     private fun deleteEntries(fileName: String) {
@@ -70,14 +79,12 @@ class LocalFileStorageDataSourceImpl(
 
     private fun queryEntries(fileName: String, includePending: Boolean): List<Entry> {
         val projection = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.SIZE)
-        val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND " +
-                "${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
         val selectionArgs = arrayOf(fileName, PUBLIC_RELATIVE_PATH)
 
         val cursor = if (includePending) {
-            queryIncludingPending(projection, selection, selectionArgs)
+            queryIncludingPending(projection, selectionArgs)
         } else {
-            resolver.query(collection, projection, selection, selectionArgs, null)
+            resolver.query(collection, projection, SELECTION, selectionArgs, null)
         }
 
         return cursor?.use { c ->
@@ -91,12 +98,11 @@ class LocalFileStorageDataSourceImpl(
 
     private fun queryIncludingPending(
         projection: Array<String>,
-        selection: String,
         selectionArgs: Array<String>
     ): Cursor? {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val queryArgs = Bundle().apply {
-                putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
+                putString(ContentResolver.QUERY_ARG_SQL_SELECTION, SELECTION)
                 putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, selectionArgs)
                 putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
             }
@@ -106,7 +112,7 @@ class LocalFileStorageDataSourceImpl(
             resolver.query(
                 MediaStore.setIncludePending(collection),
                 projection,
-                selection,
+                SELECTION,
                 selectionArgs,
                 null
             )
@@ -118,6 +124,8 @@ class LocalFileStorageDataSourceImpl(
     private companion object {
         const val SUBFOLDER_NAME = "Nagwa"
         val PUBLIC_RELATIVE_PATH = "${Environment.DIRECTORY_DOWNLOADS}/$SUBFOLDER_NAME/"
+        const val SELECTION = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND " +
+                "${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
     }
 }
 
