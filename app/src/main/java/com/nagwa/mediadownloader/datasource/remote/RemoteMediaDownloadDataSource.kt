@@ -5,5 +5,9 @@ import kotlinx.coroutines.flow.Flow
 import java.io.File
 
 interface RemoteMediaDownloadDataSource {
-    fun downloadFile(url: String, destinationFile: File): Flow<DownloadProgress>
+    fun downloadFile(
+        url: String,
+        file: File,
+        onCommitFile: suspend (File) -> String
+    ): Flow<DownloadProgress>
 }

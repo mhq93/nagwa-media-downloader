@@ -26,18 +26,25 @@ class MediaRepositoryImpl(
             localAssetDataSource.getMediaItems().map { dto ->
                 val prelimDomain = dto.toDomain(existingFilePath = null)
                 val fileName = MediaMapper.buildSafeFileName(prelimDomain)
-                val savedPath = localFileStorageDataSource.getDownloadedFilePath(fileName)
-                dto.toDomain(existingFilePath = savedPath)
+                val savedLocation = localFileStorageDataSource.getDownloadedFileLocation(fileName)
+                dto.toDomain(existingFilePath = savedLocation)
             }
         }
     }
 
     override fun downloadMediaItem(item: MediaItem): Flow<DownloadProgress> {
         val fileName = MediaMapper.buildSafeFileName(item)
-        val destinationFile = localFileStorageDataSource.getTargetFile(fileName)
+        val stagingFile = localFileStorageDataSource.getStagingTempFile(fileName)
         return remoteDownloadDataSource.downloadFile(
             url = item.url,
-            destinationFile = destinationFile
+            file = stagingFile,
+            onCommitFile = { completedTempFile ->
+                localFileStorageDataSource.publishToPublicDownloads(
+                    file = completedTempFile,
+                    fileName = fileName,
+                    mediaType = item.type
+                )
+            }
         )
     }
 }
