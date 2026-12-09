@@ -11,7 +11,7 @@ import com.nagwa.mediadownloader.datasource.remote.RemoteMediaDownloadDataSource
 import com.nagwa.mediadownloader.domain.repository.MediaRepository
 import com.nagwa.mediadownloader.domain.usecase.DownloadMediaFileUseCase
 import com.nagwa.mediadownloader.domain.usecase.GetMediaItemsUseCase
-import com.nagwa.mediadownloader.domain.usecase.IsMediaItemDownloadedUseCase
+import com.nagwa.mediadownloader.domain.usecase.RefreshDownloadStatesUseCase
 import com.nagwa.mediadownloader.presentation.viewmodel.MediaViewModel
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -19,10 +19,19 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.plugins.logging.Logging
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
+
+const val IO_DISPATCHER = "io_dispatcher"
+
+val dispatcherModule = module {
+    single<CoroutineDispatcher>(named(IO_DISPATCHER)) { Dispatchers.IO }
+}
 
 val networkModule = module {
     single {
@@ -37,6 +46,8 @@ val networkModule = module {
 
         HttpClient(OkHttp) {
             install(HttpTimeout) {
+                // The request timeout covers the whole body stream, so it must not cut off
+                // long downloads; stalled connections are caught by the socket timeout.
                 requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
                 connectTimeoutMillis = 20_000L
                 socketTimeoutMillis = 60_000L
@@ -55,14 +66,21 @@ val dataSourceModule = module {
     single<LocalMediaAssetDataSource> {
         LocalMediaAssetDataSourceImpl(
             context = androidContext(),
-            json = get()
+            json = get(),
+            ioDispatcher = get(named(IO_DISPATCHER))
         )
     }
     single<LocalFileStorageDataSource> {
-        LocalFileStorageDataSourceImpl(androidContext())
+        LocalFileStorageDataSourceImpl(
+            context = androidContext(),
+            ioDispatcher = get(named(IO_DISPATCHER))
+        )
     }
     single<RemoteMediaDownloadDataSource> {
-        RemoteMediaDownloadDataSourceImpl(get())
+        RemoteMediaDownloadDataSourceImpl(
+            httpClient = get(),
+            ioDispatcher = get(named(IO_DISPATCHER))
+        )
     }
 }
 
@@ -79,7 +97,7 @@ val dataModule = module {
 val domainModule = module {
     factory { GetMediaItemsUseCase(get()) }
     factory { DownloadMediaFileUseCase(get()) }
-    factory { IsMediaItemDownloadedUseCase(get()) }
+    factory { RefreshDownloadStatesUseCase(get()) }
 }
 
 val presentationModule = module {
@@ -87,12 +105,13 @@ val presentationModule = module {
         MediaViewModel(
             getMediaItemsUseCase = get(),
             downloadMediaFileUseCase = get(),
-            isMediaItemDownloadedUseCase = get()
+            refreshDownloadStatesUseCase = get()
         )
     }
 }
 
 val appModules = listOf(
+    dispatcherModule,
     networkModule,
     dataSourceModule,
     dataModule,
