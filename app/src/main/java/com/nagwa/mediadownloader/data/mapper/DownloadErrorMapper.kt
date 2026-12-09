@@ -4,8 +4,8 @@ import com.nagwa.mediadownloader.datasource.remote.HttpStatusException
 import com.nagwa.mediadownloader.datasource.remote.IncompleteDownloadException
 import com.nagwa.mediadownloader.domain.model.DownloadError
 import java.io.IOException
-import java.net.ConnectException
-import java.net.NoRouteToHostException
+import java.io.EOFException
+import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
@@ -21,7 +21,9 @@ fun Throwable.toDownloadError(): DownloadError {
 
     return when {
         chain.any { it is IncompleteDownloadException } -> DownloadError.Incomplete
-        chain.any { it is UnknownHostException || it is ConnectException || it is NoRouteToHostException } ->
+        // SocketException also covers connect failures and "connection abort/reset" when the
+        // network disappears mid-stream; EOFException is a stream that ended abruptly.
+        chain.any { it is UnknownHostException || it is SocketException || it is EOFException } ->
             DownloadError.NoConnection
         // Ktor has its own timeout types (request / connect / socket); matching on the name keeps
         // this mapper free of Ktor imports.
