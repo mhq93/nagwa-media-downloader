@@ -9,6 +9,8 @@ import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
+private const val MAX_CAUSE_DEPTH = 8
+
 /** Translates whatever the data sources threw into a platform-neutral [DownloadError]. */
 fun Throwable.toDownloadError(): DownloadError {
     val chain = generateSequence(this) { it.cause }.take(MAX_CAUSE_DEPTH).toList()
@@ -23,8 +25,14 @@ fun Throwable.toDownloadError(): DownloadError {
             DownloadError.NoConnection
         // Ktor has its own timeout types (request / connect / socket); matching on the name keeps
         // this mapper free of Ktor imports.
-        chain.any { it is SocketTimeoutException || it.javaClass.simpleName.contains("Timeout", ignoreCase = true) } ->
+        chain.any {
+            it is SocketTimeoutException || it.javaClass.simpleName.contains(
+                "Timeout",
+                ignoreCase = true
+            )
+        } ->
             DownloadError.Timeout
+
         chain.any { it is IOException && it.isOutOfSpace() } -> DownloadError.StorageFull
         else -> DownloadError.Unknown
     }
@@ -34,5 +42,3 @@ private fun Throwable.isOutOfSpace(): Boolean {
     val text = message.orEmpty()
     return text.contains("ENOSPC") || text.contains("No space left", ignoreCase = true)
 }
-
-private const val MAX_CAUSE_DEPTH = 8

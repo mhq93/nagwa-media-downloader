@@ -16,12 +16,12 @@ import com.nagwa.mediadownloader.presentation.contract.MediaIntent
 import com.nagwa.mediadownloader.presentation.contract.MediaUiState
 import com.nagwa.mediadownloader.ui.components.MediaFilterChips
 import com.nagwa.mediadownloader.ui.components.MediaHeader
+import com.nagwa.mediadownloader.ui.components.MediaSnackbarVisuals
 
 @Composable
 fun MediaScreenContent(
     uiState: MediaUiState,
     snackbarHostState: SnackbarHostState,
-    isErrorSnackbar: Boolean = false,
     onIntent: (MediaIntent) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -29,6 +29,7 @@ fun MediaScreenContent(
         modifier = modifier.fillMaxSize(),
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
+                val isErrorSnackbar = (data.visuals as? MediaSnackbarVisuals)?.isError == true
                 Snackbar(
                     snackbarData = data,
                     containerColor = if (isErrorSnackbar) {
@@ -79,14 +80,16 @@ fun MediaScreenContent(
 
                 is MediaContentState.Empty -> {
                     MediaEmptyContent(
-                        message = content.message,
+                        message = content.filter
+                            ?.let { "No items found for ${it.label}." }
+                            ?: "No learning resources available.",
                         onResetFilter = { onIntent(MediaIntent.SelectFilter(MediaFilter.ALL)) }
                     )
                 }
 
                 is MediaContentState.Error -> {
                     MediaErrorContent(
-                        message = content.message,
+                        message = "We couldn't load your library. Please try again.",
                         onRetry = { onIntent(MediaIntent.LoadMedia) }
                     )
                 }

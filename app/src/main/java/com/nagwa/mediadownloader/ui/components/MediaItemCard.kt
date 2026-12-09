@@ -45,6 +45,7 @@ import com.nagwa.mediadownloader.domain.model.MediaItem
 import com.nagwa.mediadownloader.domain.model.MediaType
 import com.nagwa.mediadownloader.ui.theme.NagwaBlueContainer
 import com.nagwa.mediadownloader.ui.theme.NagwaBluePrimary
+import com.nagwa.mediadownloader.ui.util.toDisplayText
 import com.nagwa.mediadownloader.ui.theme.NagwaGreenContainer
 import com.nagwa.mediadownloader.ui.theme.NagwaGreenSuccess
 import com.nagwa.mediadownloader.ui.theme.NagwaMagentaAccent
@@ -60,8 +61,8 @@ fun MediaItemCard(
 ) {
     val isAnotherItemDownloading = activeDownloadingItemId != null && activeDownloadingItemId != item.id
     val progressState = item.downloadProgress
-    val isDownloading = progressState is DownloadProgress.InProgress
-    val isDownloaded = progressState is DownloadProgress.Completed
+    val isDownloading = item.isDownloading
+    val isDownloaded = item.isDownloaded
     val isFailed = progressState is DownloadProgress.Failed
 
     val borderColor by animateColorAsState(
@@ -141,9 +142,9 @@ fun MediaItemCard(
 
                     Text(
                         text = when (progressState) {
-                            is DownloadProgress.InProgress -> "Downloading... ${progressState.percentage}%"
+                            is DownloadProgress.InProgress -> progressState.percentage?.let { "Downloading... $it%" } ?: "Downloading..."
                             is DownloadProgress.Completed -> "Downloaded \u2022 Available offline"
-                            is DownloadProgress.Failed -> "Failed: ${progressState.reason}"
+                            is DownloadProgress.Failed -> "Failed: ${progressState.error.toDisplayText()}"
                             is DownloadProgress.Idle -> "Tap download to save locally"
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -165,22 +166,31 @@ fun MediaItemCard(
                     is DownloadProgress.InProgress -> {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(contentAlignment = Alignment.Center) {
-                                val animatedProgress by animateFloatAsState(
-                                    targetValue = progressState.percentage / 100f,
-                                    label = "circularProgress"
-                                )
-                                CircularProgressIndicator(
-                                    progress = { animatedProgress },
-                                    modifier = Modifier.size(40.dp),
-                                    strokeWidth = 3.5.dp,
-                                    color = NagwaBluePrimary
-                                )
-                                Text(
-                                    text = "${progressState.percentage}%",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = NagwaBluePrimary
-                                )
+                                val percentage = progressState.percentage
+                                if (percentage != null) {
+                                    val animatedProgress by animateFloatAsState(
+                                        targetValue = percentage / 100f,
+                                        label = "circularProgress"
+                                    )
+                                    CircularProgressIndicator(
+                                        progress = { animatedProgress },
+                                        modifier = Modifier.size(40.dp),
+                                        strokeWidth = 3.5.dp,
+                                        color = NagwaBluePrimary
+                                    )
+                                    Text(
+                                        text = "$percentage%",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = NagwaBluePrimary
+                                    )
+                                } else {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(40.dp),
+                                        strokeWidth = 3.5.dp,
+                                        color = NagwaBluePrimary
+                                    )
+                                }
                             }
                             IconButton(onClick = onCancelClick) {
                                 Icon(
@@ -243,19 +253,29 @@ fun MediaItemCard(
 
             if (progressState is DownloadProgress.InProgress) {
                 Spacer(modifier = Modifier.height(12.dp))
-                val animatedBar by animateFloatAsState(
-                    targetValue = progressState.percentage / 100f,
-                    label = "linearBar"
-                )
-                LinearProgressIndicator(
-                    progress = { animatedBar },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(50)),
-                    color = NagwaBluePrimary,
-                    trackColor = NagwaBlueContainer
-                )
+                val barModifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(50))
+                val percentage = progressState.percentage
+                if (percentage != null) {
+                    val animatedBar by animateFloatAsState(
+                        targetValue = percentage / 100f,
+                        label = "linearBar"
+                    )
+                    LinearProgressIndicator(
+                        progress = { animatedBar },
+                        modifier = barModifier,
+                        color = NagwaBluePrimary,
+                        trackColor = NagwaBlueContainer
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        modifier = barModifier,
+                        color = NagwaBluePrimary,
+                        trackColor = NagwaBlueContainer
+                    )
+                }
             }
         }
     }
