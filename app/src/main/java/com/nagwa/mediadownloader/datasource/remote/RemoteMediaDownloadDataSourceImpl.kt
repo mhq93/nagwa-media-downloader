@@ -20,13 +20,14 @@ class RemoteMediaDownloadDataSourceImpl(
     private val httpClient: HttpClient
 ) : RemoteMediaDownloadDataSource {
 
-    override fun downloadFile(url: String, destinationFile: File): Flow<DownloadProgress> = flow {
+    override fun downloadFile(
+        url: String,
+        file: File,
+        onCommitFile: suspend (File) -> String
+    ): Flow<DownloadProgress> = flow {
         emit(DownloadProgress.InProgress(0))
 
-        val tempFile = File(destinationFile.parentFile, "${destinationFile.name}.tmp")
-        if (tempFile.exists()) tempFile.delete()
-
-        var downloadSucceeded = false
+        if (file.exists()) file.delete()
 
         try {
             var downloadedBytes = 0L
@@ -41,7 +42,7 @@ class RemoteMediaDownloadDataSourceImpl(
                 val channel = httpResponse.bodyAsChannel()
                 var lastEmittedPercentage = 0
 
-                FileOutputStream(tempFile).use { output ->
+                FileOutputStream(file).use { output ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                     while (!channel.isClosedForRead) {
                         val bytesRead = channel.readAvailable(buffer)
@@ -53,7 +54,6 @@ class RemoteMediaDownloadDataSourceImpl(
                         val currentPercentage = if (totalBytes > 0L) {
                             ((downloadedBytes * 100L) / totalBytes).toInt().coerceIn(1, 99)
                         } else {
-                            // Fallback smooth progression when server omits Content-Length header
                             ((downloadedBytes / (1024 * 64)).toInt()).coerceIn(1, 95)
                         }
 
@@ -70,22 +70,20 @@ class RemoteMediaDownloadDataSourceImpl(
                 throw IOException("Incomplete download: received $downloadedBytes of $totalBytes bytes")
             }
 
-            if (destinationFile.exists()) destinationFile.delete()
-            if (!tempFile.renameTo(destinationFile)) {
-                tempFile.copyTo(destinationFile, overwrite = true)
-                tempFile.delete()
+            if (!file.exists() || file.length() <= 0L) {
+                throw IOException("Downloaded file is empty or missing")
             }
 
-            downloadSucceeded = true
+            val publishedLocation = onCommitFile(file)
             emit(DownloadProgress.InProgress(100))
-            emit(DownloadProgress.Completed(destinationFile.absolutePath))
+            emit(DownloadProgress.Completed(publishedLocation))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             emit(DownloadProgress.Failed(e.localizedMessage ?: "Download failed"))
         } finally {
-            if (!downloadSucceeded && tempFile.exists()) {
-                tempFile.delete()
+            if (file.exists()) {
+                file.delete()
             }
         }
     }.flowOn(Dispatchers.IO)
