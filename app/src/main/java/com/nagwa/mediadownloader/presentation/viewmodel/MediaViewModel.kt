@@ -4,14 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nagwa.mediadownloader.domain.model.DownloadProgress
 import com.nagwa.mediadownloader.domain.model.MediaItem
-import com.nagwa.mediadownloader.domain.model.MediaType
 import com.nagwa.mediadownloader.domain.usecase.DownloadMediaFileUseCase
 import com.nagwa.mediadownloader.domain.usecase.GetMediaItemsUseCase
-import com.nagwa.mediadownloader.domain.usecase.IsMediaItemDownloadedUseCase
-import com.nagwa.mediadownloader.presentation.contract.MediaContentState
+import com.nagwa.mediadownloader.domain.usecase.RefreshDownloadStatesUseCase
 import com.nagwa.mediadownloader.presentation.contract.MediaEffect
 import com.nagwa.mediadownloader.presentation.contract.MediaFilter
 import com.nagwa.mediadownloader.presentation.contract.MediaIntent
+import com.nagwa.mediadownloader.presentation.contract.MediaLoadStatus
+import com.nagwa.mediadownloader.presentation.contract.MediaMessage
 import com.nagwa.mediadownloader.presentation.contract.MediaUiState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 class MediaViewModel(
     private val getMediaItemsUseCase: GetMediaItemsUseCase,
     private val downloadMediaFileUseCase: DownloadMediaFileUseCase,
-    private val isMediaItemDownloadedUseCase: IsMediaItemDownloadedUseCase
+    private val refreshDownloadStatesUseCase: RefreshDownloadStatesUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MediaUiState())
@@ -35,8 +35,9 @@ class MediaViewModel(
     private val _effect = Channel<MediaEffect>(Channel.BUFFERED)
     val effect = _effect.receiveAsFlow()
 
-    private var allItemsCache: List<MediaItem> = emptyList()
-    private var activeDownloadJob: Job? = null
+    // Never nulled: a cancelled job may still be cleaning up its partial file, and the next
+    // download must wait for that before it starts.
+    private var downloadJob: Job? = null
 
     init {
         onIntent(MediaIntent.LoadMedia)
@@ -44,116 +45,81 @@ class MediaViewModel(
 
     fun onIntent(intent: MediaIntent) {
         when (intent) {
-            is MediaIntent.LoadMedia -> loadMediaItems()
+            is MediaIntent.LoadMedia -> loadMedia()
             is MediaIntent.RefreshDownloads -> refreshDownloads()
-            is MediaIntent.SelectFilter -> applyFilter(intent.filter)
+            is MediaIntent.SelectFilter -> selectFilter(intent.filter)
             is MediaIntent.DownloadItem -> startDownload(intent.item)
             is MediaIntent.CancelActiveDownload -> cancelDownload()
         }
     }
 
-    private fun loadMediaItems() {
+    private fun loadMedia() {
         viewModelScope.launch {
-            _uiState.update { it.copy(contentState = MediaContentState.Loading) }
-
-            getMediaItemsUseCase()
-                .onSuccess { items ->
-                    allItemsCache = items
-                    recomputeUiState(recomputeDownloadedCount = true)
+            _uiState.update { it.copy(loadStatus = MediaLoadStatus.LOADING) }
+            getMediaItemsUseCase().fold(
+                onSuccess = { items ->
+                    _uiState.update { it.copy(loadStatus = MediaLoadStatus.LOADED, catalog = items) }
+                },
+                onFailure = {
+                    _uiState.update { it.copy(loadStatus = MediaLoadStatus.FAILED) }
                 }
-                .onFailure { throwable ->
-                    _uiState.update {
-                        it.copy(
-                            contentState = MediaContentState.Error(
-                                throwable.localizedMessage ?: "Unable to load media catalog."
-                            )
-                        )
-                    }
-                }
+            )
         }
     }
 
     private fun refreshDownloads() {
         viewModelScope.launch {
-            val missingIds = allItemsCache
-                .filter { it.isDownloaded && !isMediaItemDownloadedUseCase(it) }
-                .map { it.id }
+            val snapshot = _uiState.value.catalog
+            if (snapshot.isEmpty()) return@launch
 
-            if (missingIds.isNotEmpty()) {
-                missingIds.forEach { id ->
-                    updateItemProgress(
-                        itemId = id,
-                        progress = DownloadProgress.Idle,
-                        clearActiveDownload = false,
-                        recomputeDownloadedCount = false
-                    )
-                }
-                recomputeUiState(recomputeDownloadedCount = true)
+            val refreshed = refreshDownloadStatesUseCase(snapshot).associateBy { it.id }
+            val before = snapshot.associateBy { it.id }
+
+            _uiState.update { state ->
+                state.copy(
+                    catalog = state.catalog.map { current ->
+                        val updated = refreshed[current.id]
+                        // Skip items whose state changed while we were checking storage
+                        // (e.g. a download started or finished in the meantime).
+                        val unchanged = current.downloadProgress == before[current.id]?.downloadProgress
+                        if (updated != null && unchanged) updated else current
+                    }
+                )
             }
         }
     }
 
-    private fun applyFilter(filter: MediaFilter) {
-        if (_uiState.value.selectedFilter == filter) return
+    private fun selectFilter(filter: MediaFilter) {
         _uiState.update { it.copy(selectedFilter = filter) }
-        recomputeUiState(recomputeDownloadedCount = false)
     }
 
-    private fun startDownload(item: MediaItem) {
-        val currentActiveId = _uiState.value.activeDownloadingItemId
-        if (currentActiveId != null) {
-            viewModelScope.launch {
-                val msg = if (currentActiveId == item.id) {
-                    "${item.name} is already downloading."
-                } else {
-                    "Another file is currently downloading. Please wait or cancel it first."
-                }
-                _effect.send(MediaEffect.ShowSnackbar(msg, isError = false))
-            }
+    private fun startDownload(requested: MediaItem) {
+        val state = _uiState.value
+        // Use our own copy of the item, not the (possibly stale) one the UI sent.
+        val item = state.catalog.firstOrNull { it.id == requested.id } ?: return
+
+        if (state.activeDownloadingItemId != null) {
+            sendMessage(MediaMessage.AnotherDownloadActive)
             return
         }
-
         if (item.isDownloaded) {
-            viewModelScope.launch {
-                _effect.send(MediaEffect.ShowSnackbar("${item.name} is already downloaded."))
-            }
+            sendMessage(MediaMessage.AlreadyDownloaded(item.name))
             return
         }
 
-        val previousJob = activeDownloadJob
-        activeDownloadJob?.cancel()
-        activeDownloadJob = viewModelScope.launch {
+        // Mark the item busy synchronously so a second tap can never slip through.
+        _uiState.update { it.withProgress(item.id, DownloadProgress.InProgress()) }
+
+        val previousJob = downloadJob
+        downloadJob = viewModelScope.launch {
             previousJob?.cancelAndJoin()
-            _uiState.update { it.copy(activeDownloadingItemId = item.id) }
 
             downloadMediaFileUseCase(item).collect { progress ->
-                val isCompleted = progress is DownloadProgress.Completed
-                val isFailed = progress is DownloadProgress.Failed
-                val isTerminal = isCompleted || isFailed
-
-                updateItemProgress(
-                    itemId = item.id,
-                    progress = progress,
-                    clearActiveDownload = isTerminal,
-                    recomputeDownloadedCount = isCompleted
-                )
+                _uiState.update { it.withProgress(item.id, progress) }
 
                 when (progress) {
-                    is DownloadProgress.Completed -> {
-                        _effect.send(
-                            MediaEffect.ShowSnackbar("${item.name} downloaded successfully!")
-                        )
-                    }
-
-                    is DownloadProgress.Failed -> {
-                        _effect.send(
-                            MediaEffect.ShowSnackbar(
-                                "Failed to download ${item.name}: ${progress.reason}",
-                                isError = true
-                            )
-                        )
-                    }
-
+                    is DownloadProgress.Completed -> sendMessage(MediaMessage.Downloaded(item.name))
+                    is DownloadProgress.Failed -> sendMessage(MediaMessage.DownloadFailed(item.name, progress.error))
                     else -> Unit
                 }
             }
@@ -162,73 +128,19 @@ class MediaViewModel(
 
     private fun cancelDownload() {
         val activeId = _uiState.value.activeDownloadingItemId ?: return
-        activeDownloadJob?.cancel()
-        activeDownloadJob = null
-        updateItemProgress(
-            itemId = activeId,
-            progress = DownloadProgress.Idle,
-            clearActiveDownload = true,
-            recomputeDownloadedCount = false
-        )
-        viewModelScope.launch {
-            _effect.send(MediaEffect.ShowSnackbar("Download cancelled."))
-        }
+        downloadJob?.cancel()
+        _uiState.update { it.withProgress(activeId, DownloadProgress.Idle) }
+        sendMessage(MediaMessage.DownloadCancelled)
     }
 
-    private fun updateItemProgress(
-        itemId: Int,
-        progress: DownloadProgress,
-        clearActiveDownload: Boolean = false,
-        recomputeDownloadedCount: Boolean = false
-    ) {
-        var changed = false
-        allItemsCache = allItemsCache.map { mediaItem ->
-            if (mediaItem.id == itemId && mediaItem.downloadProgress != progress) {
-                changed = true
-                mediaItem.copy(downloadProgress = progress)
-            } else {
-                mediaItem
+    private fun sendMessage(message: MediaMessage) {
+        _effect.trySend(MediaEffect.ShowMessage(message))
+    }
+
+    private fun MediaUiState.withProgress(itemId: Int, progress: DownloadProgress): MediaUiState =
+        copy(
+            catalog = catalog.map { item ->
+                if (item.id == itemId) item.copy(downloadProgress = progress) else item
             }
-        }
-        if (changed || clearActiveDownload) {
-            recomputeUiState(
-                clearActiveDownload = clearActiveDownload,
-                recomputeDownloadedCount = recomputeDownloadedCount
-            )
-        }
-    }
-
-    private fun recomputeUiState(
-        clearActiveDownload: Boolean = false,
-        recomputeDownloadedCount: Boolean = true
-    ) {
-        val currentState = _uiState.value
-        val currentFilter = currentState.selectedFilter
-        val filteredList = when (currentFilter) {
-            MediaFilter.ALL -> allItemsCache
-            MediaFilter.VIDEO -> allItemsCache.filter { it.type == MediaType.VIDEO }
-            MediaFilter.PDF -> allItemsCache.filter { it.type == MediaType.PDF }
-        }
-
-        val nextDownloadedCount = if (recomputeDownloadedCount) {
-            allItemsCache.count { it.isDownloaded }
-        } else {
-            currentState.downloadedCount
-        }
-
-        val nextContentState = when {
-            allItemsCache.isEmpty() -> MediaContentState.Empty("No learning resources available.")
-            filteredList.isEmpty() -> MediaContentState.Empty("No items found for ${currentFilter.label}.")
-            else -> MediaContentState.Success(filteredList)
-        }
-
-        _uiState.update {
-            it.copy(
-                contentState = nextContentState,
-                activeDownloadingItemId = if (clearActiveDownload) null else it.activeDownloadingItemId,
-                totalCount = allItemsCache.size,
-                downloadedCount = nextDownloadedCount
-            )
-        }
-    }
+        )
 }

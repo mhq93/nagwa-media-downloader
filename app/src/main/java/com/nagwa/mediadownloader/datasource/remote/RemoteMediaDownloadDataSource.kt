@@ -1,13 +1,12 @@
 package com.nagwa.mediadownloader.datasource.remote
 
-import com.nagwa.mediadownloader.domain.model.DownloadProgress
 import kotlinx.coroutines.flow.Flow
-import java.io.File
+import java.io.OutputStream
 
 interface RemoteMediaDownloadDataSource {
-    fun downloadFile(
-        url: String,
-        file: File,
-        onCommitFile: suspend (File) -> String
-    ): Flow<DownloadProgress>
+    /**
+     * Streams [url] into [output] and reports progress. The caller owns [output] (opening,
+     * closing, committing or discarding it). Failures are thrown, never emitted.
+     */
+    fun download(url: String, output: OutputStream): Flow<TransferProgress>
 }

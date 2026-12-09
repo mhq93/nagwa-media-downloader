@@ -1,51 +1,38 @@
 package com.nagwa.mediadownloader.datasource.local
 
+import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
-import com.nagwa.mediadownloader.domain.model.MediaType
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 
 class LocalFileStorageDataSourceImpl(
-    private val context: Context
+    private val context: Context,
+    private val ioDispatcher: CoroutineDispatcher
 ) : LocalFileStorageDataSource {
 
-    private val stagingDir: File
-        get() = File(context.cacheDir, "nagwa_staging").apply {
-            if (!exists()) mkdirs()
-        }
+    private val resolver: ContentResolver
+        get() = context.contentResolver
 
-    override fun getStagingTempFile(fileName: String): File {
-        return File(stagingDir, "$fileName.tmp")
-    }
+    private val collection: Uri
+        get() = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
-    override suspend fun publishToPublicDownloads(
-        file: File,
+    override suspend fun openDestination(
         fileName: String,
-        mediaType: MediaType
-    ): String = withContext(Dispatchers.IO) {
-        if (!file.exists() || file.length() <= 0L) {
-            throw IOException("Staging file missing or empty")
-        }
-
-        val mimeType = when (mediaType) {
-            MediaType.VIDEO -> "video/mp4"
-            MediaType.PDF -> "application/pdf"
-            MediaType.UNKNOWN -> "application/octet-stream"
-        }
-
-        val resolver = context.contentResolver
-        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-
-        queryMediaStoreUri(fileName)?.let { existingUri ->
-            resolver.delete(existingUri, null, null)
-        }
+        mimeType: String
+    ): DownloadDestination = withContext(ioDispatcher) {
+        // Remove a previous copy AND any pending leftover from a killed process. A pending row
+        // that keeps the name would make MediaStore rename our new file ("name (1).mp4").
+        deleteEntries(fileName)
 
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
@@ -54,66 +41,110 @@ class LocalFileStorageDataSourceImpl(
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
 
-        val itemUri = resolver.insert(collection, values)
+        val uri = resolver.insert(collection, values)
             ?: throw IOException("Failed to create MediaStore entry in $PUBLIC_RELATIVE_PATH")
 
-        try {
-            resolver.openOutputStream(itemUri)?.use { output ->
-                file.inputStream().use { input ->
-                    input.copyTo(output)
-                }
-                output.flush()
-            } ?: throw IOException("Unable to open MediaStore output stream")
-
-            val publishValues = ContentValues().apply {
-                put(MediaStore.MediaColumns.IS_PENDING, 0)
-            }
-            resolver.update(itemUri, publishValues, null, null)
-            itemUri.toString()
+        val stream = try {
+            resolver.openOutputStream(uri)
+                ?: throw IOException("Unable to open MediaStore output stream")
         } catch (e: Exception) {
-            resolver.delete(itemUri, null, null)
+            resolver.delete(uri, null, null)
             throw e
         }
+
+        MediaStoreDownloadDestination(resolver, uri, stream, ioDispatcher)
     }
 
-    override suspend fun isFileDownloaded(fileName: String): Boolean = withContext(Dispatchers.IO) {
-        getDownloadedFileLocation(fileName) != null
+    override suspend fun findDownloadedFile(fileName: String): String? = withContext(ioDispatcher) {
+        // Pending rows are hidden from a default query, so only finished files can match.
+        queryEntries(fileName, includePending = false)
+            .firstOrNull { it.size > 0L }
+            ?.let { ContentUris.withAppendedId(collection, it.id).toString() }
     }
 
-    override suspend fun getDownloadedFileLocation(fileName: String): String? =
-        withContext(Dispatchers.IO) {
-            queryMediaStoreUri(fileName)?.toString()
+    private fun deleteEntries(fileName: String) {
+        queryEntries(fileName, includePending = true).forEach { entry ->
+            resolver.delete(ContentUris.withAppendedId(collection, entry.id), null, null)
         }
+    }
 
-    private fun queryMediaStoreUri(fileName: String): Uri? {
-        val resolver = context.contentResolver
-        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        val projection = arrayOf(
-            MediaStore.MediaColumns._ID,
-            MediaStore.MediaColumns.SIZE
-        )
+    private fun queryEntries(fileName: String, includePending: Boolean): List<Entry> {
+        val projection = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.SIZE)
         val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND " +
-                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
-                "${MediaStore.MediaColumns.IS_PENDING} = 0"
+                "${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
         val selectionArgs = arrayOf(fileName, PUBLIC_RELATIVE_PATH)
 
-        resolver.query(collection, projection, selection, selectionArgs, null)?.use { cursor ->
-            val idCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
-            val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
-            while (cursor.moveToNext()) {
-                val size = cursor.getLong(sizeCol)
-                if (size > 0L) {
-                    val id = cursor.getLong(idCol)
-                    return ContentUris.withAppendedId(collection, id)
-                }
-            }
+        val cursor = if (includePending) {
+            queryIncludingPending(projection, selection, selectionArgs)
+        } else {
+            resolver.query(collection, projection, selection, selectionArgs, null)
         }
-        return null
+
+        return cursor?.use { c ->
+            val idCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+            val sizeCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
+            buildList {
+                while (c.moveToNext()) add(Entry(id = c.getLong(idCol), size = c.getLong(sizeCol)))
+            }
+        }.orEmpty()
     }
 
-    companion object {
-        private const val SUBFOLDER_NAME = "Nagwa"
-        private val PUBLIC_RELATIVE_PATH =
-            "${Environment.DIRECTORY_DOWNLOADS}/$SUBFOLDER_NAME/"
+    private fun queryIncludingPending(
+        projection: Array<String>,
+        selection: String,
+        selectionArgs: Array<String>
+    ): Cursor? {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val queryArgs = Bundle().apply {
+                putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
+                putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, selectionArgs)
+                putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+            }
+            resolver.query(collection, projection, queryArgs, null)
+        } else {
+            @Suppress("DEPRECATION")
+            resolver.query(
+                MediaStore.setIncludePending(collection),
+                projection,
+                selection,
+                selectionArgs,
+                null
+            )
+        }
+    }
+
+    private data class Entry(val id: Long, val size: Long)
+
+    private companion object {
+        const val SUBFOLDER_NAME = "Nagwa"
+        val PUBLIC_RELATIVE_PATH = "${Environment.DIRECTORY_DOWNLOADS}/$SUBFOLDER_NAME/"
+    }
+}
+
+private class MediaStoreDownloadDestination(
+    private val resolver: ContentResolver,
+    private val uri: Uri,
+    override val output: OutputStream,
+    private val ioDispatcher: CoroutineDispatcher
+) : DownloadDestination {
+
+    override suspend fun commit(): String = withContext(ioDispatcher) {
+        output.flush()
+        output.close()
+
+        val publishValues = ContentValues().apply {
+            put(MediaStore.MediaColumns.IS_PENDING, 0)
+        }
+        if (resolver.update(uri, publishValues, null, null) == 0) {
+            throw IOException("Failed to publish the downloaded file")
+        }
+        uri.toString()
+    }
+
+    override suspend fun abort() {
+        withContext(ioDispatcher) {
+            runCatching { output.close() }
+            runCatching { resolver.delete(uri, null, null) }
+        }
     }
 }

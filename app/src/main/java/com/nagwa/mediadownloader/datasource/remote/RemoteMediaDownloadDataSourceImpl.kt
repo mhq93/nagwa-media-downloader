@@ -1,94 +1,53 @@
 package com.nagwa.mediadownloader.datasource.remote
 
-import com.nagwa.mediadownloader.domain.model.DownloadProgress
 import io.ktor.client.HttpClient
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
+import java.io.OutputStream
 
 class RemoteMediaDownloadDataSourceImpl(
-    private val httpClient: HttpClient
+    private val httpClient: HttpClient,
+    private val ioDispatcher: CoroutineDispatcher
 ) : RemoteMediaDownloadDataSource {
 
-    override fun downloadFile(
-        url: String,
-        file: File,
-        onCommitFile: suspend (File) -> String
-    ): Flow<DownloadProgress> = flow {
-        emit(DownloadProgress.InProgress(0))
-
-        if (file.exists()) file.delete()
-
-        try {
-            var downloadedBytes = 0L
-            var totalBytes = -1L
-
-            httpClient.prepareGet(url).execute { httpResponse ->
-                if (!httpResponse.status.isSuccess()) {
-                    throw IllegalStateException("Server returned HTTP ${httpResponse.status.value}")
-                }
-
-                totalBytes = httpResponse.contentLength() ?: -1L
-                val channel = httpResponse.bodyAsChannel()
-                var lastEmittedPercentage = 0
-
-                FileOutputStream(file).use { output ->
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    while (!channel.isClosedForRead) {
-                        val bytesRead = channel.readAvailable(buffer)
-                        if (bytesRead <= 0) break
-
-                        output.write(buffer, 0, bytesRead)
-                        downloadedBytes += bytesRead
-
-                        val currentPercentage = if (totalBytes > 0L) {
-                            ((downloadedBytes * 100L) / totalBytes).toInt().coerceIn(1, 99)
-                        } else {
-                            ((downloadedBytes / (1024 * 64)).toInt()).coerceIn(1, 95)
-                        }
-
-                        if (currentPercentage > lastEmittedPercentage) {
-                            lastEmittedPercentage = currentPercentage
-                            emit(DownloadProgress.InProgress(currentPercentage))
-                        }
-                    }
-                    output.flush()
-                }
+    override fun download(url: String, output: OutputStream): Flow<TransferProgress> = flow {
+        httpClient.prepareGet(url).execute { httpResponse ->
+            if (!httpResponse.status.isSuccess()) {
+                throw HttpStatusException(httpResponse.status.value)
             }
 
-            if (totalBytes > 0L && downloadedBytes < totalBytes) {
-                throw IOException("Incomplete download: received $downloadedBytes of $totalBytes bytes")
-            }
+            val totalBytes = httpResponse.contentLength() ?: UNKNOWN_SIZE
+            val channel = httpResponse.bodyAsChannel()
+            val buffer = ByteArray(BUFFER_SIZE)
+            var transferred = 0L
 
-            if (!file.exists() || file.length() <= 0L) {
-                throw IOException("Downloaded file is empty or missing")
-            }
+            emit(TransferProgress(transferred, totalBytes))
 
-            val publishedLocation = onCommitFile(file)
-            emit(DownloadProgress.InProgress(100))
-            emit(DownloadProgress.Completed(publishedLocation))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            emit(DownloadProgress.Failed(e.localizedMessage ?: "Download failed"))
-        } finally {
-            if (file.exists()) {
-                file.delete()
+            while (!channel.isClosedForRead) {
+                val bytesRead = channel.readAvailable(buffer)
+                if (bytesRead <= 0) break
+
+                output.write(buffer, 0, bytesRead)
+                transferred += bytesRead
+                emit(TransferProgress(transferred, totalBytes))
+            }
+            output.flush()
+
+            if (transferred == 0L || (totalBytes > 0L && transferred < totalBytes)) {
+                throw IncompleteDownloadException(transferred, totalBytes)
             }
         }
-    }.flowOn(Dispatchers.IO)
+    }.flowOn(ioDispatcher)
 
-    companion object {
-        private const val DEFAULT_BUFFER_SIZE = 8192
+    private companion object {
+        const val BUFFER_SIZE = 64 * 1024
+        const val UNKNOWN_SIZE = -1L
     }
 }
