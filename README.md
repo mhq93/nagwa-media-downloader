@@ -1,60 +1,58 @@
 # Nagwa Media Downloader
 
-A native Android media downloader application built with **Kotlin**, **Jetpack Compose (Material 3)**, **MVI**, **Ktor**, and **Koin** to browse and download educational video and PDF study resources for offline access.
+A small Android app that:
 
-## Features
-
-- **Media Catalog & Filtering:**
-  - Loads study items from `assets/media_response.json`
-  - Filters between **All Resources**, **Videos**, and **Books & PDFs**
-- **Streaming Downloads with Progress:**
-  - Downloads files over HTTP/HTTPS using Ktor with real-time percentage progress and retries on failure
-- **Single Active Download Enforcement:** 
-  - Ensures only one download runs at a time, with support for cancelling the active download and user feedback via `Snackbar` effects
-- **Safe Local Storage & URL Sanitization:**
-  - Sanitizes malformed asset URLs, writes to a temporary `.tmp` file during transfer
-  - Persists completed files in internal app storage (`filesDir/nagwa_downloads`) so previously downloaded items are detected on reload
-- **Orientation & Window-Inset Support:**
-  - Adapts spacing for compact heights
-  - Respects `WindowInsets.safeDrawing` across portrait and landscape orientations
-  - Uses an adaptive grid (`GridCells.Adaptive`) for wider screens
+-- Lists videos and books (PDFs) from a local JSON catalog
+-- Lets the user download **one file at a time**
+-- Shows live percentage progress
+-- Marks items that are downloading or already downloaded
 
 ## Architecture
 
-The project follows Clean Architecture separation across layers with an **MVI** presentation pattern:
+**Clean Architecture + MVI**, Kotlin, Jetpack Compose & Coroutines/Flow.
 
-- **`domain/`**:
-  - Core models (`MediaItem`, `MediaType`, `DownloadProgress`)
-  - A `MediaRepository` interface
-  - Use cases (`GetMediaItemsUseCase`, `DownloadMediaFileUseCase`)
-- **`data/` & `datasource/`**:
-  - DTOs (`MediaItemDto`), `MediaMapper`, `MediaRepositoryImpl`
-  - Local asset/file data sources
-  - Ktor-backed remote download data source
-- **`presentation/`**:
-  - MVI contract (`MediaUiState`, `MediaContentState`, `MediaIntent`, `MediaEffect`, `MediaFilter`)
-  - `MediaViewModel` exposing `StateFlow` state and `Channel`-backed one-off effects
-- **`ui/`**:
-  - Compose screen container (`MediaScreenContainer`)
-  - Screen states (`MediaScreenContent`, `MediaSuccessContent`, `MediaLoadingContent`, `MediaEmptyContent`, `MediaErrorContent`)
-  - Reusable components (`MediaHeader`, `MediaFilterChips`, `MediaItemCard`, `StatusBadge`)
-  - Material 3 theme
-- **`di/`**:
-  - Koin modules (`networkModule`, `dataSourceModule`, `dataModule`, `domainModule`, `presentationModule`) initialized in `NagwaApp`.
+```
+ui  ──▶    presentation  ──▶  domain  ◀──  data     ──▶    datasource
+(Compose)  (MVI: state,        (models,      (repository     (MediaStore,
+           intents,            use cases,    impl, mappers)  Ktor, assets)
+           effects, VM)        repository
+                               interface)
+```
 
-## Tech Stack
+| Layer          | Responsibility                                                                           | Knows about          |
+|----------------|------------------------------------------------------------------------------------------|----------------------|
+| `domain`       | `MediaItem`, `DownloadProgress`, `DownloadError`, use cases, `MediaRepository` interface | nothing else         |
+| `data`         | `MediaRepositoryImpl`, DTO mapping, exception → `DownloadError` mapping                  | domain, datasource   |
+| `datasource`   | asset JSON, MediaStore storage, Ktor streaming                                           | Android / Ktor only  |
+| `presentation` | `MediaUiState`, `MediaIntent`, `MediaEffect`/`MediaMessage`, `MediaViewModel`            | domain               |
+| `ui`           | Compose screens/components, all user-facing wording (`ui/util/DisplayText.kt`)           | presentation, domain |
 
-- **Language & UI:**
-  - Kotlin, Jetpack Compose, Material 3, Material Icons Extended
-- **Architecture & Async:**
-  - MVI, ViewModel, Kotlin Coroutines, `StateFlow`, `Channel`
-- **Networking & Serialization:**
-  - Ktor Client (`ktor-client-core`, `ktor-client-okhttp`, `ktor-client-logging`), Kotlinx Serialization
-- **Dependency Injection:**
-  - Koin for Android & Compose
+### MVI
+- **State**: `MediaUiState` holds only the catalog (with each item's download state), the selected
+  filter and the load status. Counters, the active download and the visible list are *derived*.
+- **Intents**: `LoadMedia`, `RefreshDownloads`, `SelectFilter`, `DownloadItem`, `CancelActiveDownload`.
+- **Effects**: one-off `MediaMessage`s (typed events, worded by the UI layer).
 
-## Getting Started
+## Decisions
 
-1. Clone the repository and open it in **Android Studio**.
-2. Ensure `INTERNET` and `ACCESS_NETWORK_STATE` permissions are enabled (already configured in `app/src/main/AndroidManifest.xml`).
-3. Sync Gradle and run the `app` configuration on an emulator or physical device (`minSdk 24`, `targetSdk 37`).
+- **Koin instead of Dagger/Hilt.** The brief asks for Dagger2 or Hilt; I deliberately used Koin for its
+    small, Kotlin-first setup. The dependency graph is explicit in `di/AppModules.kt`, and dispatchers
+    are injected so the data sources are testable.
+- **Downloads go to `Downloads/Nagwa/` through MediaStore** (no storage permission needed).
+  The file is streamed straight into a pending MediaStore entry, which is only published when the
+  download is complete and verified (byte count matches `Content-Length`). Cancelling or failing
+  discards the partial file.
+- **Storage is the source of truth.** On launch and on every resume the app re-checks MediaStore:
+  a file the user deleted becomes downloadable again.
+- **Only one active download**, enforced in the ViewModel; other items are disabled in the UI.
+
+## Known limitations
+
+- Downloads run in the ViewModel scope: they stop if the app process is killed. A production app
+  would move them to WorkManager / a foreground service and support resuming via HTTP Range.
+- User-facing text is centralized in the UI layer but not yet in `strings.xml`.
+
+## Tests
+
+`./gradlew testDebugUnitTest` — mapper, error mapping, repository (download / failure /
+cancellation / state refresh) and ViewModel behavior, all as plain JVM tests with fakes.
