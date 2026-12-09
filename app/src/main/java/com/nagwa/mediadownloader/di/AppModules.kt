@@ -1,5 +1,6 @@
 package com.nagwa.mediadownloader.di
 
+import android.content.pm.ApplicationInfo
 import com.nagwa.mediadownloader.data.repository.MediaRepositoryImpl
 import com.nagwa.mediadownloader.datasource.local.LocalFileStorageDataSource
 import com.nagwa.mediadownloader.datasource.local.LocalFileStorageDataSourceImpl
@@ -31,14 +32,19 @@ val networkModule = module {
         }
     }
     single {
+        val isDebuggable =
+            (androidContext().applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
         HttpClient(OkHttp) {
             install(HttpTimeout) {
                 requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
                 connectTimeoutMillis = 20_000L
                 socketTimeoutMillis = 60_000L
             }
-            install(Logging) {
-                level = LogLevel.HEADERS
+            if (isDebuggable) {
+                install(Logging) {
+                    level = LogLevel.HEADERS
+                }
             }
             followRedirects = true
         }
