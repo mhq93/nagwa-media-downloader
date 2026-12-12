@@ -5,6 +5,7 @@ import com.nagwa.mediadownloader.datasource.remote.IncompleteDownloadException
 import com.nagwa.mediadownloader.domain.model.DownloadError
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.io.EOFException
 import java.io.IOException
 import java.net.SocketException
 import java.net.SocketTimeoutException
@@ -54,7 +55,7 @@ class DownloadErrorMapperTest {
         )
         assertEquals(
             DownloadError.NoConnection,
-            kotlinx.io.EOFException().toDownloadError()
+            EOFException().toDownloadError()
         )
     }
 
