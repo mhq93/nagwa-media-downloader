@@ -2,16 +2,21 @@
 
 A small Android app that:
 
--- Lists videos and books (PDFs) from a local JSON catalog
--- Lets the user download **one file at a time**
--- Shows live percentage progress
--- Marks items that are downloading or already downloaded
+- Lists videos and books (PDFs) from a local JSON catalog
+- Lets the user download **one file at a time**
+- Shows live percentage progress
+- Marks items that are downloading or already downloaded
+
+## Requirements
+
+- Android 10 (API 29) or newer. MediaStore Downloads lets the app save files without a storage permission.
+- JDK 25. The Gradle toolchain setup (`gradle/gradle-daemon-jvm.properties`) should download it on the first build.
 
 ## Architecture
 
 **Clean Architecture + MVI**, Kotlin, Jetpack Compose & Coroutines/Flow.
 
-```
+```text
 ui  ──▶    presentation  ──▶  domain  ◀──  data     ──▶    datasource
 (Compose)  (MVI: state,        (models,      (repository     (MediaStore,
            intents,            use cases,    impl, mappers)  Ktor, assets)
@@ -36,12 +41,12 @@ ui  ──▶    presentation  ──▶  domain  ◀──  data     ──▶ 
 ## Decisions
 
 - **Koin instead of Dagger/Hilt.** The brief asks for Dagger2 or Hilt; I deliberately used Koin for its
-    small, Kotlin-first setup. The dependency graph is explicit in `di/AppModules.kt`, and dispatchers
-    are injected so the data sources are testable.
+  small, Kotlin-first setup. The dependency graph is explicit in `di/AppModules.kt`, and dispatchers
+  are injected so the data sources are testable.
 - **Downloads go to `Downloads/Nagwa/` through MediaStore** (no storage permission needed).
   The file is streamed straight into a pending MediaStore entry, which is only published when the
-  download is complete and verified (byte count matches `Content-Length`). Cancelling or failing
-  discards the partial file.
+  download is complete and verified (non-empty, and the byte count matches `Content-Length` when the
+  server provides it). Cancelling or failing discards the partial file.
 - **Storage is the source of truth.** On launch and on every resume the app re-checks MediaStore:
   a file the user deleted becomes downloadable again.
 - **Only one active download**, enforced in the ViewModel; other items are disabled in the UI.
@@ -51,6 +56,12 @@ ui  ──▶    presentation  ──▶  domain  ◀──  data     ──▶ 
 - Downloads run in the ViewModel scope: they stop if the app process is killed. A production app
   would move them to WorkManager / a foreground service and support resuming via HTTP Range.
 - User-facing text is centralized in the UI layer but not yet in `strings.xml`.
+- The MediaStore storage code was tested manually on Android 12+ only. The Android 10–11 path and
+  the behavior after uninstall/reinstall were not tested on a device.
+- The MediaStore data source and the Compose UI have no automated tests; the unit tests cover the
+  domain, data and presentation logic.
+- If the app is killed mid-download, an unfinished entry can remain until that item is downloaded
+  again, when it is replaced.
 
 ## Tests
 

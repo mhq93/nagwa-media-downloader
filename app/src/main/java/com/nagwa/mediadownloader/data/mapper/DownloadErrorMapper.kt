@@ -3,8 +3,8 @@ package com.nagwa.mediadownloader.data.mapper
 import com.nagwa.mediadownloader.datasource.remote.HttpStatusException
 import com.nagwa.mediadownloader.datasource.remote.IncompleteDownloadException
 import com.nagwa.mediadownloader.domain.model.DownloadError
-import java.io.IOException
 import java.io.EOFException
+import java.io.IOException
 import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
