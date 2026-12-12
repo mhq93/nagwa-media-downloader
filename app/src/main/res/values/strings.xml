@@ -20,14 +20,14 @@
     <string name="badge_downloaded">DOWNLOADED</string>
     <string name="status_downloading">Downloading...</string>
     <string name="status_downloading_percent">Downloading... %1$d%%</string>
-    <string name="status_downloaded">Downloaded • Available offline</string>
+    <string name="status_downloaded">Downloaded • Tap to open</string>
     <string name="status_failed">Failed: %1$s</string>
     <string name="status_idle">Tap download to save locally</string>
     <string name="percent_value">%1$d%%</string>
     <string name="action_cancel_download">Cancel download</string>
     <string name="action_retry_download">Retry download</string>
     <string name="action_download_item">Download %1$s</string>
-    <string name="status_downloaded_description">Downloaded</string>
+    <string name="action_open_item">Open %1$s</string>
 
     <!-- Snackbar messages -->
     <string name="message_downloaded">%1$s downloaded successfully!</string>
@@ -35,6 +35,7 @@
     <string name="message_already_downloaded">%1$s is already downloaded.</string>
     <string name="message_another_download_active">Another file is currently downloading. Please wait or cancel it first.</string>
     <string name="message_download_cancelled">Download cancelled.</string>
+    <string name="message_no_app_to_open">No app found to open this file.</string>
 
     <!-- Download errors -->
     <string name="error_no_connection">No internet connection</string>

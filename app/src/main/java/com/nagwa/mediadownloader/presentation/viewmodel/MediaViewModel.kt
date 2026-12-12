@@ -49,6 +49,7 @@ class MediaViewModel(
             is MediaIntent.RefreshDownloads -> refreshDownloads()
             is MediaIntent.SelectFilter -> selectFilter(intent.filter)
             is MediaIntent.DownloadItem -> startDownload(intent.item)
+            is MediaIntent.OpenItem -> openItem(intent.item)
             is MediaIntent.CancelActiveDownload -> cancelDownload()
         }
     }
@@ -124,6 +125,12 @@ class MediaViewModel(
                 }
             }
         }
+    }
+
+    private fun openItem(requested: MediaItem) {
+        val item = _uiState.value.catalog.firstOrNull { it.id == requested.id } ?: return
+        val completed = item.downloadProgress as? DownloadProgress.Completed ?: return
+        _effect.trySend(MediaEffect.OpenFile(completed.location))
     }
 
     private fun cancelDownload() {

@@ -24,6 +24,7 @@ fun MediaSuccessContent(
     items: List<MediaItem>,
     activeDownloadingItemId: Int?,
     onDownloadClick: (MediaItem) -> Unit,
+    onOpenClick: (MediaItem) -> Unit,
     onCancelClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -65,6 +66,7 @@ fun MediaSuccessContent(
                 item = item,
                 activeDownloadingItemId = activeDownloadingItemId,
                 onDownloadClick = onDownloadClick,
+                onOpenClick = onOpenClick,
                 onCancelClick = onCancelClick
             )
         }

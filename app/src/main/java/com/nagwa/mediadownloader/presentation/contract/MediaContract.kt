@@ -63,6 +63,7 @@ sealed interface MediaIntent {
     data object RefreshDownloads : MediaIntent
     data class SelectFilter(val filter: MediaFilter) : MediaIntent
     data class DownloadItem(val item: MediaItem) : MediaIntent
+    data class OpenItem(val item: MediaItem) : MediaIntent
     data object CancelActiveDownload : MediaIntent
 }
 
@@ -82,4 +83,7 @@ sealed interface MediaMessage {
 
 sealed interface MediaEffect {
     data class ShowMessage(val message: MediaMessage) : MediaEffect
+
+    /** Ask the UI to open a finished download; [location] is the stored content URI. */
+    data class OpenFile(val location: String) : MediaEffect
 }

@@ -210,6 +210,37 @@ class MediaViewModelTest {
         assertEquals(1, vm.uiState.value.downloadedCount)
     }
 
+    @Test
+    fun `opening a downloaded item asks the UI to open its file`() = runTest {
+        val progress = MutableSharedFlow<DownloadProgress>(extraBufferCapacity = 8)
+        repository.downloads = { progress }
+        val vm = viewModel()
+        vm.onIntent(MediaIntent.DownloadItem(video))
+        progress.tryEmit(DownloadProgress.Completed("content://downloads/1"))
+        advanceUntilIdle()
+        vm.effect.first() // the "downloaded" message
+
+        vm.onIntent(MediaIntent.OpenItem(video))
+
+        assertEquals(MediaEffect.OpenFile("content://downloads/1"), vm.effect.first())
+    }
+
+    @Test
+    fun `opening an item that is not downloaded does nothing`() = runTest {
+        repository.downloads = { MutableSharedFlow() }
+        val vm = viewModel()
+
+        vm.onIntent(MediaIntent.OpenItem(video)) // idle: must be ignored
+        vm.onIntent(MediaIntent.DownloadItem(video))
+        vm.onIntent(MediaIntent.DownloadItem(book)) // blocked: produces the next effect
+        advanceUntilIdle()
+
+        assertEquals(
+            MediaEffect.ShowMessage(MediaMessage.AnotherDownloadActive),
+            vm.effect.first()
+        )
+    }
+
     private class FakeMediaRepository(private val catalog: List<MediaItem>) : MediaRepository {
         var downloads: (MediaItem) -> Flow<DownloadProgress> = { emptyFlow() }
         var onRefresh: (List<MediaItem>) -> List<MediaItem> = { it }

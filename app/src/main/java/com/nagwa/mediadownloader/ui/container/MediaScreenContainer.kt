@@ -7,12 +7,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.nagwa.mediadownloader.R
 import com.nagwa.mediadownloader.domain.model.DownloadProgress
 import com.nagwa.mediadownloader.domain.model.MediaItem
 import com.nagwa.mediadownloader.domain.model.MediaType
@@ -24,36 +26,47 @@ import com.nagwa.mediadownloader.presentation.viewmodel.MediaViewModel
 import com.nagwa.mediadownloader.ui.components.MediaSnackbarVisuals
 import com.nagwa.mediadownloader.ui.screens.MediaScreenContent
 import com.nagwa.mediadownloader.ui.theme.NagwaMediaDownloaderTheme
+import com.nagwa.mediadownloader.ui.util.openDownloadedFile
 import com.nagwa.mediadownloader.ui.util.toDisplayText
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun MediaScreenContainer(
-    viewModel: MediaViewModel = koinViewModel(),
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    viewModel: MediaViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
+    val resources = LocalResources.current
 
-    LaunchedEffect(viewModel, lifecycleOwner, context) {
-        // Collect only while the screen is visible; undelivered messages wait in the channel.
+    LaunchedEffect(viewModel, lifecycleOwner, context, resources) {
+        // Collect only while the screen is visible; undelivered effects wait in the channel.
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val scope = this // explicit receiver for the launches below
             viewModel.effect.collect { effect ->
                 when (effect) {
                     is MediaEffect.ShowMessage -> {
                         // Own coroutine: showSnackbar suspends until dismissed and must not
-                        // hold up the next message.
-                        launch {
-                            snackbarHostState.currentSnackbarData?.dismiss()
-                            snackbarHostState.showSnackbar(
-                                MediaSnackbarVisuals(
-                                    message = effect.message.toDisplayText(context),
-                                    isError = effect.message.isError
-                                )
+                        // hold up the next effect.
+                        scope.launch {
+                            snackbarHostState.showMessage(
+                                text = effect.message.toDisplayText(resources),
+                                isError = effect.message.isError
                             )
+                        }
+                    }
+
+                    is MediaEffect.OpenFile -> {
+                        if (!openDownloadedFile(context, effect.location)) {
+                            scope.launch {
+                                snackbarHostState.showMessage(
+                                    text = resources.getString(R.string.message_no_app_to_open),
+                                    isError = true
+                                )
+                            }
                         }
                     }
                 }
@@ -71,6 +84,11 @@ fun MediaScreenContainer(
         onIntent = viewModel::onIntent,
         modifier = modifier
     )
+}
+
+private suspend fun SnackbarHostState.showMessage(text: String, isError: Boolean) {
+    currentSnackbarData?.dismiss()
+    showSnackbar(MediaSnackbarVisuals(message = text, isError = isError))
 }
 
 @Preview(name = "Portrait", showBackground = true)

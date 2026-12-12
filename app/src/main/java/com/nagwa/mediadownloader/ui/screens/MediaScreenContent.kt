@@ -76,6 +76,7 @@ fun MediaScreenContent(
                         items = content.items,
                         activeDownloadingItemId = uiState.activeDownloadingItemId,
                         onDownloadClick = { onIntent(MediaIntent.DownloadItem(it)) },
+                        onOpenClick = { onIntent(MediaIntent.OpenItem(it)) },
                         onCancelClick = { onIntent(MediaIntent.CancelActiveDownload) },
                         modifier = Modifier.weight(1f)
                     )
