@@ -29,8 +29,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nagwa.mediadownloader.R
 import com.nagwa.mediadownloader.ui.theme.NagwaBlueDark
 import com.nagwa.mediadownloader.ui.theme.NagwaBluePrimary
 
@@ -76,13 +78,15 @@ fun MediaHeader(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Nagwa Library",
+                        text = stringResource(R.string.header_title),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                     Text(
-                        text = if (isAnyDownloading) "Download in progress..." else "Offline study materials",
+                        text = stringResource(
+                            if (isAnyDownloading) R.string.header_subtitle_downloading else R.string.header_subtitle_idle
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.82f)
                     )
@@ -93,7 +97,7 @@ fun MediaHeader(
                     color = Color.White.copy(alpha = 0.18f)
                 ) {
                     Text(
-                        text = "$downloadedCount / $totalCount Saved",
+                        text = stringResource(R.string.header_saved_count, downloadedCount, totalCount),
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,

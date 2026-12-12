@@ -10,6 +10,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.nagwa.mediadownloader.R
 import com.nagwa.mediadownloader.presentation.contract.MediaContentState
 import com.nagwa.mediadownloader.presentation.contract.MediaFilter
 import com.nagwa.mediadownloader.presentation.contract.MediaIntent
@@ -17,6 +19,7 @@ import com.nagwa.mediadownloader.presentation.contract.MediaUiState
 import com.nagwa.mediadownloader.ui.components.MediaFilterChips
 import com.nagwa.mediadownloader.ui.components.MediaHeader
 import com.nagwa.mediadownloader.ui.components.MediaSnackbarVisuals
+import com.nagwa.mediadownloader.ui.util.labelRes
 
 @Composable
 fun MediaScreenContent(
@@ -81,15 +84,15 @@ fun MediaScreenContent(
                 is MediaContentState.Empty -> {
                     MediaEmptyContent(
                         message = content.filter
-                            ?.let { "No items found for ${it.label}." }
-                            ?: "No learning resources available.",
+                            ?.let { stringResource(R.string.empty_no_items_for_filter, stringResource(it.labelRes())) }
+                            ?: stringResource(R.string.empty_no_resources),
                         onResetFilter = { onIntent(MediaIntent.SelectFilter(MediaFilter.ALL)) }
                     )
                 }
 
                 is MediaContentState.Error -> {
                     MediaErrorContent(
-                        message = "We couldn't load your library. Please try again.",
+                        message = stringResource(R.string.load_error_message),
                         onRetry = { onIntent(MediaIntent.LoadMedia) }
                     )
                 }

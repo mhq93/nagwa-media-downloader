@@ -5,11 +5,7 @@ import com.nagwa.mediadownloader.domain.model.DownloadError
 import com.nagwa.mediadownloader.domain.model.MediaItem
 import com.nagwa.mediadownloader.domain.model.MediaType
 
-enum class MediaFilter(val label: String) {
-    ALL("All Resources"),
-    VIDEO("Videos"),
-    PDF("Books & PDFs")
-}
+enum class MediaFilter { ALL, VIDEO, PDF }
 
 enum class MediaLoadStatus { LOADING, LOADED, FAILED }
 

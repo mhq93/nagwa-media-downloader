@@ -11,9 +11,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nagwa.mediadownloader.presentation.contract.MediaFilter
+import com.nagwa.mediadownloader.ui.util.labelRes
 
 @Composable
 fun MediaFilterChips(
@@ -34,7 +36,7 @@ fun MediaFilterChips(
                 shape = RoundedCornerShape(50),
                 label = {
                     Text(
-                        text = filter.label,
+                        text = stringResource(filter.labelRes()),
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                     )
                 },

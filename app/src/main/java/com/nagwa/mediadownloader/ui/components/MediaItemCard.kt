@@ -37,19 +37,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nagwa.mediadownloader.R
 import com.nagwa.mediadownloader.domain.model.DownloadProgress
 import com.nagwa.mediadownloader.domain.model.MediaItem
 import com.nagwa.mediadownloader.domain.model.MediaType
 import com.nagwa.mediadownloader.ui.theme.NagwaBlueContainer
 import com.nagwa.mediadownloader.ui.theme.NagwaBluePrimary
-import com.nagwa.mediadownloader.ui.util.toDisplayText
 import com.nagwa.mediadownloader.ui.theme.NagwaGreenContainer
 import com.nagwa.mediadownloader.ui.theme.NagwaGreenSuccess
 import com.nagwa.mediadownloader.ui.theme.NagwaMagentaAccent
 import com.nagwa.mediadownloader.ui.theme.NagwaMagentaContainer
+import com.nagwa.mediadownloader.ui.util.labelRes
+import com.nagwa.mediadownloader.ui.util.toDisplayText
 
 @Composable
 fun MediaItemCard(
@@ -59,6 +63,7 @@ fun MediaItemCard(
     onCancelClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val isAnotherItemDownloading = activeDownloadingItemId != null && activeDownloadingItemId != item.id
     val progressState = item.downloadProgress
     val isDownloading = item.isDownloading
@@ -113,7 +118,7 @@ fun MediaItemCard(
                 ) {
                     Icon(
                         imageVector = typeIcon,
-                        contentDescription = item.type.name,
+                        contentDescription = stringResource(item.type.labelRes()),
                         tint = iconTint,
                         modifier = Modifier.size(26.dp)
                     )
@@ -142,10 +147,13 @@ fun MediaItemCard(
 
                     Text(
                         text = when (progressState) {
-                            is DownloadProgress.InProgress -> progressState.percentage?.let { "Downloading... $it%" } ?: "Downloading..."
-                            is DownloadProgress.Completed -> "Downloaded \u2022 Available offline"
-                            is DownloadProgress.Failed -> "Failed: ${progressState.error.toDisplayText()}"
-                            is DownloadProgress.Idle -> "Tap download to save locally"
+                            is DownloadProgress.InProgress -> progressState.percentage
+                                ?.let { stringResource(R.string.status_downloading_percent, it) }
+                                ?: stringResource(R.string.status_downloading)
+                            is DownloadProgress.Completed -> stringResource(R.string.status_downloaded)
+                            is DownloadProgress.Failed ->
+                                stringResource(R.string.status_failed, progressState.error.toDisplayText(context))
+                            is DownloadProgress.Idle -> stringResource(R.string.status_idle)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = when (progressState) {
@@ -179,7 +187,7 @@ fun MediaItemCard(
                                         color = NagwaBluePrimary
                                     )
                                     Text(
-                                        text = "$percentage%",
+                                        text = stringResource(R.string.percent_value, percentage),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = NagwaBluePrimary
@@ -195,7 +203,7 @@ fun MediaItemCard(
                             IconButton(onClick = onCancelClick) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Cancel download",
+                                    contentDescription = stringResource(R.string.action_cancel_download),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -211,7 +219,7 @@ fun MediaItemCard(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = "Downloaded",
+                                    contentDescription = stringResource(R.string.status_downloaded_description),
                                     tint = NagwaGreenSuccess,
                                     modifier = Modifier.size(24.dp)
                                 )
@@ -226,7 +234,7 @@ fun MediaItemCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Retry download",
+                                contentDescription = stringResource(R.string.action_retry_download),
                                 tint = MaterialTheme.colorScheme.error
                             )
                         }
@@ -239,7 +247,7 @@ fun MediaItemCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CloudDownload,
-                                contentDescription = "Download ${item.name}",
+                                contentDescription = stringResource(R.string.action_download_item, item.name),
                                 tint = if (isAnotherItemDownloading) {
                                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                                 } else {
