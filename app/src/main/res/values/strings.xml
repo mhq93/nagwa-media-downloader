@@ -1,3 +1,57 @@
 <resources>
     <string name="app_name">NagwaMediaDownloader</string>
+
+    <!-- Header -->
+    <string name="header_title">Nagwa Library</string>
+    <string name="header_subtitle_idle">Offline study materials</string>
+    <string name="header_subtitle_downloading">Download in progress...</string>
+    <string name="header_saved_count">%1$d / %2$d Saved</string>
+
+    <!-- Filters and media types -->
+    <string name="filter_all">All Resources</string>
+    <string name="filter_videos">Videos</string>
+    <string name="filter_pdfs">Books &amp; PDFs</string>
+    <string name="type_video">Video</string>
+    <string name="type_pdf">PDF</string>
+    <string name="type_file">File</string>
+
+    <!-- Item card -->
+    <string name="badge_downloading">DOWNLOADING</string>
+    <string name="badge_downloaded">DOWNLOADED</string>
+    <string name="status_downloading">Downloading...</string>
+    <string name="status_downloading_percent">Downloading... %1$d%%</string>
+    <string name="status_downloaded">Downloaded • Tap to open</string>
+    <string name="status_failed">Failed: %1$s</string>
+    <string name="status_idle">Tap download to save locally</string>
+    <string name="percent_value">%1$d%%</string>
+    <string name="action_cancel_download">Cancel download</string>
+    <string name="action_retry_download">Retry download</string>
+    <string name="action_download_item">Download %1$s</string>
+    <string name="action_open_item">Open %1$s</string>
+
+    <!-- Snackbar messages -->
+    <string name="message_downloaded">%1$s downloaded successfully!</string>
+    <string name="message_download_failed">Failed to download %1$s: %2$s</string>
+    <string name="message_already_downloaded">%1$s is already downloaded.</string>
+    <string name="message_another_download_active">Another file is currently downloading. Please wait or cancel it first.</string>
+    <string name="message_download_cancelled">Download cancelled.</string>
+    <string name="message_no_app_to_open">No app found to open this file.</string>
+
+    <!-- Download errors -->
+    <string name="error_no_connection">No internet connection</string>
+    <string name="error_timeout">The connection timed out</string>
+    <string name="error_server">Server error (HTTP %1$d)</string>
+    <string name="error_incomplete">The download was interrupted</string>
+    <string name="error_storage_full">Not enough storage space</string>
+    <string name="error_unknown">Something went wrong</string>
+
+    <!-- Screens -->
+    <string name="loading_message">Loading study resources...</string>
+    <string name="empty_title">Nothing Here Yet</string>
+    <string name="empty_no_resources">No learning resources available.</string>
+    <string name="empty_no_items_for_filter">No items found for %1$s.</string>
+    <string name="empty_action_show_all">Show All Resources</string>
+    <string name="load_error_title">Something Went Wrong</string>
+    <string name="load_error_message">We couldn\'t load your library. Please try again.</string>
+    <string name="action_retry">Retry</string>
 </resources>
