@@ -18,9 +18,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.nagwa.mediadownloader.R
 
 @Composable
 fun MediaErrorContent(
@@ -44,7 +46,7 @@ fun MediaErrorContent(
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "Something Went Wrong",
+            text = stringResource(R.string.load_error_title),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
         )
@@ -57,7 +59,7 @@ fun MediaErrorContent(
         )
         Spacer(modifier = Modifier.height(20.dp))
         Button(onClick = onRetry) {
-            Text("Retry")
+            Text(stringResource(R.string.action_retry))
         }
     }
 }

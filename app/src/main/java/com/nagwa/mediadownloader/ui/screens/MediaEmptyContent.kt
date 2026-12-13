@@ -18,9 +18,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.nagwa.mediadownloader.R
 
 @Composable
 fun MediaEmptyContent(
@@ -44,7 +46,7 @@ fun MediaEmptyContent(
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "Nothing Here Yet",
+            text = stringResource(R.string.empty_title),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
         )
@@ -57,7 +59,7 @@ fun MediaEmptyContent(
         )
         Spacer(modifier = Modifier.height(20.dp))
         OutlinedButton(onClick = onResetFilter) {
-            Text("Show All Resources")
+            Text(stringResource(R.string.empty_action_show_all))
         }
     }
 }

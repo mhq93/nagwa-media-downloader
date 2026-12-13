@@ -11,7 +11,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.nagwa.mediadownloader.R
 
 @Composable
 fun MediaLoadingContent(modifier: Modifier = Modifier) {
@@ -23,7 +25,7 @@ fun MediaLoadingContent(modifier: Modifier = Modifier) {
             CircularProgressIndicator()
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "Loading study resources...",
+                text = stringResource(R.string.loading_message),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

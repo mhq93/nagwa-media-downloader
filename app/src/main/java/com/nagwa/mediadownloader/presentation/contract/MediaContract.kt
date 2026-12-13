@@ -5,11 +5,7 @@ import com.nagwa.mediadownloader.domain.model.DownloadError
 import com.nagwa.mediadownloader.domain.model.MediaItem
 import com.nagwa.mediadownloader.domain.model.MediaType
 
-enum class MediaFilter(val label: String) {
-    ALL("All Resources"),
-    VIDEO("Videos"),
-    PDF("Books & PDFs")
-}
+enum class MediaFilter { ALL, VIDEO, PDF }
 
 enum class MediaLoadStatus { LOADING, LOADED, FAILED }
 
@@ -67,6 +63,7 @@ sealed interface MediaIntent {
     data object RefreshDownloads : MediaIntent
     data class SelectFilter(val filter: MediaFilter) : MediaIntent
     data class DownloadItem(val item: MediaItem) : MediaIntent
+    data class OpenItem(val item: MediaItem) : MediaIntent
     data object CancelActiveDownload : MediaIntent
 }
 
@@ -86,4 +83,7 @@ sealed interface MediaMessage {
 
 sealed interface MediaEffect {
     data class ShowMessage(val message: MediaMessage) : MediaEffect
+
+    /** Ask the UI to open a finished download; [location] is the stored content URI. */
+    data class OpenFile(val location: String) : MediaEffect
 }
